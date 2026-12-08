@@ -1,0 +1,58 @@
+{
+  "products": [
+    {
+      "sku": "PPF-G100",
+      "productName": "Shield Gloss",
+      "coverageDetails": "Cracking, peeling and excessive yellowing."
+    },
+    {
+      "sku": "PPF-E60",
+      "productName": "Shield Essential",
+      "coverageDetails": "Delamination and adhesive failure."
+    },
+    {
+      "sku": "CC-EXP03",
+      "productName": "Ceramic Express",
+      "coverageDetails": "Abnormal coating loss with documented care."
+    },
+    {
+      "sku": "CC-PRO36",
+      "productName": "Ceramic Pro",
+      "coverageDetails": "Abnormal coating loss with documented care."
+    }
+  ],
+  "warranties": [
+    {
+      "lookupToken": "2b197e95df465c3a90960dc7a4e29363",
+      "warrantyNumber": "WH-2026-000001",
+      "sku": "CC-PRO36",
+      "status": "Active",
+      "activationDate": "2026-06-08",
+      "expirationDate": "2029-06-08"
+    },
+    {
+      "lookupToken": "537c495a7211537798b731ad4ad233e1",
+      "warrantyNumber": "WH-2026-000013",
+      "sku": "CC-EXP03",
+      "status": "Expired",
+      "activationDate": "2026-06-07",
+      "expirationDate": "2026-09-07"
+    },
+    {
+      "lookupToken": "3999573eb2fb5e91be13e5fd9b6c2730",
+      "warrantyNumber": "WH-2026-000008",
+      "sku": "PPF-E60",
+      "status": "Pending",
+      "activationDate": "2026-12-10",
+      "expirationDate": "2031-12-10"
+    },
+    {
+      "lookupToken": "bedb8afd339055c4ab3fdc5e52be98a4",
+      "warrantyNumber": "WH-2026-000025",
+      "sku": "PPF-G100",
+      "status": "Voided",
+      "activationDate": "2026-07-27",
+      "expirationDate": "2036-07-27"
+    }
+  ]
+}
