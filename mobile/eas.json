@@ -1,0 +1,25 @@
+{
+  "cli": {
+    "version": "28.2.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "autoIncrement": true,
+      "node": "24.19.0",
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_APP_ENV": "preview" }
+    },
+    "production": {
+      "distribution": "store",
+      "environment": "production",
+      "autoIncrement": true,
+      "node": "24.19.0",
+      "android": { "buildType": "app-bundle" },
+      "ios": { "image": "macos-sequoia-15.6-xcode-26.0" },
+      "env": { "EXPO_PUBLIC_APP_ENV": "production" }
+    }
+  }
+}
