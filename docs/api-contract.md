@@ -11,4 +11,4 @@ A 200 response includes `warrantyNumber`, `productName`, `status`, `activationDa
 | 429 | `TOO_MANY_REQUESTS` | Offer retry after the limit resets |
 | 503 | `SERVICE_UNAVAILABLE` | Offer retry after a connection check |
 
-Errors use a JSON object with a `code` property.
+Errors use a JSON object with a `code` property. A 429 includes a `Retry-After` header in seconds. The lookup returns `Cache-Control: no-store`. Send `Content-Type: application/json`.

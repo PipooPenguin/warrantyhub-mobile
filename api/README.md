@@ -1,5 +1,3 @@
-# Simulated warranty lookup API
+# Warranty lookup API
 
-Implement a small Node.js service following the [lookup contract](../docs/api-contract.md). Load the synthetic Warranties and Products fixtures, validate unique LookupToken values and join on SKU. Keep the lookup route read-only.
-
-Return the documented warranty fields. Redact raw tokens and request bodies from logs and monitoring. Use the historical snapshot date for seed demonstrations and make the supported clock explicit when moving to live data.
+Run `npm ci` and `npm start` with Node.js 24. The server defaults to port 3000. `GET /health` is for deployment probes. Serve the [lookup endpoint](../docs/api-contract.md) over HTTPS for standalone builds. The fixture file contains a small synthetic subset of WarrantyHub Products and Warranties joined by SKU.
