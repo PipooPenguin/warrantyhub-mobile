@@ -7,3 +7,10 @@ __pycache__/
 node_modules/
 .expo/
 dist/
+coverage/
+mobile/ios/
+mobile/android/
+mobile/expo-env.d.ts
+*.apk
+*.aab
+*.ipa
