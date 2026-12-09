@@ -1,25 +1,88 @@
-# Build and release
+# Record the Android demo
 
-## Expo and Sentry setup
+The standalone preview APK connects to the Node.js API on your Mac over Wi-Fi. The API reads SharePoint Online through Microsoft Graph. Use a trusted private network and synthetic warranty records.
 
-1. Deploy the API on a public HTTPS URL and verify `GET /health`.
-2. From `mobile/`, run `npx eas-cli@28.2.0 init` to link the Expo project and commit the resulting project ID. Set permanent app identifiers before registering the store apps. Run the first build interactively to create or link signing credentials before running CI.
-3. Set `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_SENTRY_DSN` as EAS variables for `preview` and `production`. These values are bundled in the app. Set the Sentry slugs `SENTRY_ORG` and `SENTRY_PROJECT` as plain-text EAS variables so the config plugin can read them. Set `SENTRY_AUTH_TOKEN` as a secret in both EAS environments for source maps and debug symbols. Never prefix it with `EXPO_PUBLIC_`. [Expo Sentry guide](https://docs.expo.dev/guides/using-sentry/)
-4. Add `EXPO_TOKEN` as a GitHub Actions repository secret with access to the linked Expo project.
+## Start the local API
 
-| Build | Command from `mobile/` | Distribution |
+Use Node.js 24. In `api/.env.sharepoint`, set these variables. Reuse your existing IDs and fill in the Entra client secret **Value**. The [backend guide](../api/README.md) covers the read-only grants on Warranties and Products.
+
+```dotenv
+WARRANTY_DATA_SOURCE=sharepoint
+AZURE_TENANT_ID=<directory-tenant-id>
+AZURE_CLIENT_ID=<application-client-id>
+AZURE_CLIENT_SECRET=<client-secret-value>
+SHAREPOINT_SITE_ID=<hostname,site-collection-id,web-id>
+SHAREPOINT_WARRANTIES_LIST_ID=<warranties-list-id>
+SHAREPOINT_PRODUCTS_LIST_ID=<products-list-id>
+SHAREPOINT_COLUMN_SCHEMA=csv
+SHAREPOINT_ALLOW_UNINDEXED_FILTERS=true
+```
+
+For indexed lists, set the last flag to `false`. The CSV profile matches the original WarrantyHub imports.
+
+Run from the repository root on your Mac:
+
+```sh
+WIFI_IF="$(networksetup -listallhardwareports | awk '/^Hardware Port: Wi-Fi$/ { getline; print $2; exit }')"
+LAN_IP="$(ipconfig getifaddr "$WIFI_IF")"
+printf 'Demo API URL is http://%s:3000\n' "$LAN_IP"
+npm --prefix api ci
+HOST="$LAN_IP" PORT=3000 node --env-file=api/.env.sharepoint api/src/index.ts
+```
+
+On the same Wi-Fi, open `http://<LAN_IP>:3000/health` in the Android phone’s browser and expect `{"status":"ok"}`. If it times out, check the IP, the Mac firewall’s incoming connections setting for Node.js, and whether the Wi-Fi isolates clients. Keep this terminal running while recording. The health check confirms LAN connectivity. A lookup with an imported code confirms Graph access.
+
+For a quick UI rehearsal with Expo Go compatible with SDK 54, run from the repository root:
+
+```sh
+cd mobile
+npm ci
+cp -n .env.example .env
+# Edit .env and set EXPO_PUBLIC_API_URL=http://<LAN_IP>:3000
+npx expo start --lan
+```
+
+Use the standalone APK for the Sentry demo and final recording. For a fixture-only rehearsal, start the API with `WARRANTY_DATA_SOURCE=mock HOST="$LAN_IP" PORT=3000 npm --prefix api start`. Use the [mock sample codes](../README.md).
+
+## Build the preview APK with Sentry
+
+In the Sentry React Native project, copy the DSN and create an organization auth token for uploading build artifacts. From the repository root, link the Expo project once:
+
+```sh
+cd mobile
+npm ci
+npx --yes eas-cli@28.2.0 login
+npx --yes eas-cli@28.2.0 init
+```
+
+Save the resulting EAS project ID in version control for GitHub builds. In **Expo project → Environment variables**, set these project variables in the **preview** environment:
+
+| Variable | Visibility | Value |
 | --- | --- | --- |
-| Android preview | `npx eas-cli@28.2.0 build -p android --profile preview` | Standalone APK for a device |
-| Android production | `npx eas-cli@28.2.0 build -p android --profile production` | AAB for Play Console |
-| iOS production | `npx eas-cli@28.2.0 build -p ios --profile production` | Signed IPA for TestFlight/App Store |
+| `EXPO_PUBLIC_API_URL` | Plain text | `http://<LAN_IP>:3000` using the Mac IP above |
+| `EXPO_PUBLIC_SENTRY_DSN` | Plain text | DSN copied from the Sentry project |
+| `SENTRY_ORG` | Plain text | Sentry organization slug |
+| `SENTRY_PROJECT` | Plain text | Sentry project slug matching the DSN |
+| `SENTRY_AUTH_TOKEN` | Secret | Source map and debug artifact upload token |
 
-Version tags such as `v1.0.0` set the marketing version for the tagged Android CI build. EAS increments native build numbers remotely. The GitHub run uploads the APK or AAB as an artifact. There is no automatic store submission. [Expo build guide](https://docs.expo.dev/deploy/build-project/)
+The preview profile sets `EXPO_PUBLIC_APP_ENV=preview`. The Expo plugin reads the two Sentry slugs, the EAS worker uses the token for artifact uploads, and the Sentry SDK associates errors and sessions with the native app release and build. Keep the upload token in the EAS environment and the Entra credentials in the backend environment. [Expo Sentry setup](https://docs.expo.dev/guides/using-sentry/)
 
-## Verify before distribution
+From `mobile/`, run the first build interactively and let EAS create or link Android signing credentials:
 
-- Install the standalone APK and check QR, manual entry, invalid code, expired warranty and unknown code.
-- Deny camera access, verify manual lookup, then grant access in Settings and return to the scanner. Try offline lookup and retry after reconnecting.
-- In a preview build, tap **Version** five times in Settings. Send a test error and trigger the native test crash, then relaunch. Confirm events, symbolicated frames, expected release/build and session data in Sentry. Check an API failure event for absence of the lookup code or request body.
-- Verify the signed Android manifest targets API 36 and check 16 KB compatibility in Play Console. Upload to an internal test track first. [Google Play target requirements](https://support.google.com/googleplay/android-developer/answer/11926878)
-- Verify the iOS build uses the SDK required by App Store Connect (Xcode 26 or later as of December 2026). Upload to TestFlight first. [Apple submission requirements](https://developer.apple.com/support/upcoming-requirements/)
-- Complete each store's privacy disclosures for Sentry, privacy policy URL, screenshots, ratings and reviewer instructions. Give reviewers a synthetic sample code. Record the build ID, device and OS used for QA before adding APK and demo video links.
+```sh
+npx --yes eas-cli@28.2.0 env:list preview
+npx --yes eas-cli@28.2.0 build --platform android --profile preview --wait
+```
+
+Install the returned APK on the phone. The APK contains the configured URL and allows Android HTTP traffic only to that private IPv4 address for the demo. If the Mac’s Wi-Fi address changes, update the EAS variable and rebuild the APK. Keep the phone on the same Wi-Fi. [Expo APK guide](https://docs.expo.dev/build-reference/apk/)
+
+## GitHub Actions
+
+Keep CI on pushes and pull requests. After linking the project and setting up signing with the interactive build, add `EXPO_TOKEN` under **GitHub repository → Settings → Secrets and variables → Actions**. Run **Actions → Android EAS build → Run workflow → preview** to build the same APK and upload it as the workflow artifact. EAS reads the preview variables from Expo. The existing production profile remains the AAB path.
+
+## Demo checklist
+
+- On the phone, open `/health`, then scan a QR for an imported synthetic warranty. Repeat with manual entry and show the certificate.
+- Try an unknown 32-character code and confirm the unavailable state. Turn off Wi-Fi, try again, then reconnect and retry.
+- In the APK, open **Settings → Sentry Diagnostics** and select **Send test error**. Match the event ID in Sentry under environment `preview`, check readable JavaScript stack frames, and confirm the release and build match **Version**.
+- Trigger the native test crash once off camera, reopen the app, and verify the native event and session data for the same release in Sentry. Confirm lookup codes and request bodies are absent from captured events.

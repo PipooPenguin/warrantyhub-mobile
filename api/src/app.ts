@@ -1,34 +1,10 @@
-import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
+import { createMockDataSource, TOKEN_PATTERN, type WarrantyDataSource } from "./warranty-data.ts";
+
 const LOOKUP_PATH = "/v1/warranties/lookup";
-const TOKEN_PATTERN = /^[a-f0-9]{32}$/i;
 const MAX_BODY_BYTES = 1024;
 const SNAPSHOT_DATE = "2026-12-06";
-
-type Product = { sku: string; productName: string; coverageDetails: string };
-type Warranty = {
-  lookupToken: string;
-  warrantyNumber: string;
-  sku: string;
-  status: "Active" | "Expired" | "Pending" | "Voided";
-  activationDate: string;
-  expirationDate: string;
-};
-
-const fixtures: { products: Product[]; warranties: Warranty[] } = JSON.parse(
-  readFileSync(new URL("../data/warranties.json", import.meta.url), "utf8"),
-);
-const products = new Map(fixtures.products.map((product) => [product.sku, product]));
-const warranties = new Map<string, Warranty>();
-
-for (const warranty of fixtures.warranties) {
-  const token = warranty.lookupToken.toLowerCase();
-  if (!TOKEN_PATTERN.test(token) || warranties.has(token) || !products.has(warranty.sku)) {
-    throw new Error("Invalid warranty seed data");
-  }
-  warranties.set(token, warranty);
-}
 
 function send(res: ServerResponse, status: number, body: object, headers: Record<string, string> = {}) {
   res.writeHead(status, {
@@ -65,7 +41,11 @@ async function readToken(req: IncomingMessage): Promise<string | null> {
   }
 }
 
-export function createApp({ today = () => SNAPSHOT_DATE, maxLookups = 60 } = {}) {
+export function createApp({
+  today = () => SNAPSHOT_DATE,
+  maxLookups = 60,
+  dataSource = createMockDataSource(),
+}: { today?: () => string; maxLookups?: number; dataSource?: WarrantyDataSource } = {}) {
   // Bound memory with one map per minute. Behind a proxy the limit is shared by its clients.
   const attempts = new Map<string, number>();
   let windowStart = Date.now();
@@ -93,13 +73,14 @@ export function createApp({ today = () => SNAPSHOT_DATE, maxLookups = 60 } = {})
 
     const token = await readToken(req);
     if (!token) return send(res, 400, { code: "INVALID_LOOKUP_TOKEN" });
-    const warranty = warranties.get(token);
-    if (!warranty || warranty.status === "Pending" || warranty.status === "Voided") {
-      return send(res, 404, { code: "WARRANTY_UNAVAILABLE" });
-    }
-
     try {
-      const { productName, coverageDetails } = products.get(warranty.sku)!;
+      const warranty = await dataSource.findWarranty(token);
+      if (!warranty || warranty.status === "Pending" || warranty.status === "Voided") {
+        return send(res, 404, { code: "WARRANTY_UNAVAILABLE" });
+      }
+      const product = await dataSource.findProduct(warranty.sku);
+      if (!product) throw new Error("Warranty product is missing");
+      const { productName, coverageDetails } = product;
       const { warrantyNumber, activationDate, expirationDate } = warranty;
       const status = expirationDate < today() ? "Expired" : "Active";
       return send(res, 200, { warrantyNumber, productName, status, activationDate, expirationDate, coverageDetails });

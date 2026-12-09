@@ -56,6 +56,13 @@
     "platforms": [
       "android",
       "ios"
-    ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "5928246e-754c-48aa-a35a-4b94dad91b0e"
+      }
+    },
+    "owner": "mikeythanh.nh"
   }
 }

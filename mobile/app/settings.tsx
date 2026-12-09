@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import { Linking, Pressable, ScrollView } from "react-native";
 import { router } from "expo-router";
 import * as Application from "expo-application";
@@ -6,14 +5,6 @@ import { APP_ENV, DIAGNOSTICS_ENABLED } from "@/lib/sentry";
 import { Row, Section } from "@/ui";
 
 export default function Settings() {
-  const taps = useRef(0);
-  const onVersionTap = () => {
-    if (DIAGNOSTICS_ENABLED && ++taps.current >= 5) {
-      taps.current = 0;
-      router.push("/diagnostics");
-    }
-  };
-
   return (
     <ScrollView>
       <Section title="Privacy">
@@ -26,9 +17,16 @@ export default function Settings() {
         <Pressable onPress={() => Linking.openSettings()}>
           <Row label="Camera permission" value="Open Settings" />
         </Pressable>
-        <Pressable onPress={onVersionTap}>
-          <Row label="Version" value={`${Application.nativeApplicationVersion ?? "dev"} (${Application.nativeBuildVersion ?? "-"}) ${APP_ENV}`} />
-        </Pressable>
+        <Row label="Version" value={`${Application.nativeApplicationVersion ?? "dev"} (${Application.nativeBuildVersion ?? "-"}) ${APP_ENV}`} />
+        {APP_ENV !== "production" && (
+          <Pressable
+            accessibilityRole="button"
+            disabled={!DIAGNOSTICS_ENABLED}
+            onPress={() => router.push("/diagnostics")}
+          >
+            <Row label="Sentry Diagnostics" value={DIAGNOSTICS_ENABLED ? "Open" : "DSN missing"} />
+          </Pressable>
+        )}
       </Section>
     </ScrollView>
   );
